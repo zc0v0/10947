@@ -1,5 +1,7 @@
 import pygame
+import math
 from config import COLORS, SCREEN_WIDTH, SCREEN_HEIGHT
+from utils.font_manager import render_text
 
 class Menu:
     def __init__(self, screen, game_engine):
@@ -13,120 +15,157 @@ class Menu:
         self.selected_level = 0
     
     def handle_event(self, event):
-        if event.type == pygame.KEYDOWN:
-            if self.level_selection:
-                return self.handle_level_selection_event(event)
-            else:
-                return self.handle_main_menu_event(event)
-        return None
+        if event.type != pygame.KEYDOWN:
+            return None
+        
+        if self.level_selection:
+            return self.handle_level_selection_event(event)
+        else:
+            return self.handle_main_menu_event(event)
     
     def handle_main_menu_event(self, event):
-        if event.key == pygame.K_UP or event.key == pygame.K_w:
+        if event.key in (pygame.K_UP, pygame.K_w):
             self.selected_option = (self.selected_option - 1) % len(self.options)
-        elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
+        elif event.key in (pygame.K_DOWN, pygame.K_s):
             self.selected_option = (self.selected_option + 1) % len(self.options)
-        elif event.key == pygame.K_RETURN or event.key == pygame.K_SPACE:
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
             return self.select_option()
+        elif event.key == pygame.K_SPACE:
+            return self.select_option()
+        
         return None
     
     def handle_level_selection_event(self, event):
         level_count = self.game_engine.level_manager.get_level_count()
+        if level_count == 0:
+            return None
         
         if event.key == pygame.K_ESCAPE:
             self.level_selection = False
             return None
-        elif event.key == pygame.K_LEFT or event.key == pygame.K_a:
+        elif event.key in (pygame.K_LEFT, pygame.K_a):
             self.selected_level = (self.selected_level - 1) % level_count
-        elif event.key == pygame.K_RIGHT or event.key == pygame.K_d:
+        elif event.key in (pygame.K_RIGHT, pygame.K_d):
             self.selected_level = (self.selected_level + 1) % level_count
-        elif event.key == pygame.K_UP or event.key == pygame.K_w:
+        elif event.key in (pygame.K_UP, pygame.K_w):
             new_level = self.selected_level - 3
             if new_level >= 0:
                 self.selected_level = new_level
-        elif event.key == pygame.K_DOWN or event.key == pygame.K_s:
+        elif event.key in (pygame.K_DOWN, pygame.K_s):
             new_level = self.selected_level + 3
             if new_level < level_count:
                 self.selected_level = new_level
-        elif event.key == pygame.K_RETURN or event.key == pygame.K_SPACE:
-            self.game_engine.load_level(self.selected_level)
-            return "play"
+        elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            try:
+                self.game_engine.load_level(self.selected_level)
+                return "play"
+            except Exception as e:
+                print(f"加载关卡失败: {e}")
+                return None
+        elif event.key == pygame.K_SPACE:
+            try:
+                self.game_engine.load_level(self.selected_level)
+                return "play"
+            except Exception as e:
+                print(f"加载关卡失败: {e}")
+                return None
         
         return None
     
     def select_option(self):
-        if self.selected_option == 0:
-            self.game_engine.load_level(0)
-            return "play"
-        elif self.selected_option == 1:
-            self.level_selection = True
-            self.selected_level = 0
-            return None
-        elif self.selected_option == 2:
-            return "quit"
+        try:
+            if self.selected_option == 0:
+                self.game_engine.load_level(0)
+                return "play"
+            elif self.selected_option == 1:
+                self.level_selection = True
+                self.selected_level = 0
+                return None
+            elif self.selected_option == 2:
+                return "quit"
+        except Exception as e:
+            print(f"菜单选择失败: {e}")
+        
         return None
     
     def update(self, dt):
-        self.animation_time += dt
+        if dt > 0:
+            self.animation_time += dt
     
     def draw(self):
-        self.screen.fill(COLORS['background'])
-        
-        if self.level_selection:
-            self.draw_level_selection()
-        else:
-            self.draw_main_menu()
+        try:
+            self.screen.fill(COLORS['background'])
+            
+            if self.level_selection:
+                self.draw_level_selection()
+            else:
+                self.draw_main_menu()
+        except Exception as e:
+            print(f"菜单绘制错误: {e}")
     
     def draw_main_menu(self):
-        title_font = pygame.font.Font(None, 72)
-        menu_font = pygame.font.Font(None, 48)
-        hint_font = pygame.font.Font(None, 28)
+        title_size = 72
+        menu_size = 48
+        hint_size = 28
         
-        title = title_font.render("时间暂停", True, (0, 200, 255))
-        subtitle = title_font.render("科幻解谜实验室", True, (100, 150, 200))
+        title_text1 = "时间暂停"
+        title_text2 = "科幻解谜实验室"
         
-        title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, 120))
-        subtitle_rect = subtitle.get_rect(center=(SCREEN_WIDTH // 2, 200))
+        title1 = render_text(title_text1, title_size, (0, 200, 255))
+        title2 = render_text(title_text2, title_size - 10, (100, 150, 200))
+        
+        title1_rect = title1.get_rect(center=(SCREEN_WIDTH // 2, 120))
+        title2_rect = title2.get_rect(center=(SCREEN_WIDTH // 2, 200))
         
         glow_surface = pygame.Surface((SCREEN_WIDTH, 300), pygame.SRCALPHA)
         for i in range(5):
-            alpha = 50 - i * 10
-            pygame.draw.rect(
-                glow_surface, 
-                (0, 100, 200, alpha),
-                (SCREEN_WIDTH // 2 - 300, 100 - i * 10, 600, 150 + i * 20),
-                border_radius=10
-            )
+            alpha = max(0, 50 - i * 10)
+            try:
+                pygame.draw.rect(
+                    glow_surface, 
+                    (0, 100, 200, alpha),
+                    (SCREEN_WIDTH // 2 - 300, 100 - i * 10, 600, 150 + i * 20),
+                    border_radius=10
+                )
+            except:
+                pygame.draw.rect(
+                    glow_surface, 
+                    (0, 100, 200, alpha),
+                    (SCREEN_WIDTH // 2 - 300, 100 - i * 10, 600, 150 + i * 20)
+                )
+        
         self.screen.blit(glow_surface, (0, 0))
         
-        self.screen.blit(title, title_rect)
-        self.screen.blit(subtitle, subtitle_rect)
+        self.screen.blit(title1, title1_rect)
+        self.screen.blit(title2, title2_rect)
         
         start_y = 320
         spacing = 70
         
         for i, option in enumerate(self.options):
-            color = (255, 255, 255) if i == self.selected_option else (100, 100, 150)
+            is_selected = (i == self.selected_option)
+            color = (255, 255, 255) if is_selected else (100, 100, 150)
             
-            if i == self.selected_option:
-                import math
-                pulse = math.sin(self.animation_time * 4) * 0.3 + 1.0
-                text = menu_font.render(option, True, color)
-                scale = int(52 * pulse)
-                pulse_font = pygame.font.Font(None, scale)
-                text = pulse_font.render(option, True, (0, 255, 255))
+            if is_selected:
+                pulse = math.sin(self.animation_time * 4) * 0.15 + 1.0
+                current_size = int(menu_size * pulse)
+                current_size = max(40, min(60, current_size))
+                text = render_text(option, current_size, (0, 255, 255))
             else:
-                text = menu_font.render(option, True, color)
+                text = render_text(option, menu_size, color)
             
             text_rect = text.get_rect(center=(SCREEN_WIDTH // 2, start_y + i * spacing))
             
-            if i == self.selected_option:
-                pointer = menu_font.render(">", True, (0, 255, 255))
+            if is_selected:
+                pointer_text = ">"
+                pointer = render_text(pointer_text, menu_size, (0, 255, 255))
                 pointer_rect = pointer.get_rect(
                     midright=(text_rect.left - 20, text_rect.centery)
                 )
                 self.screen.blit(pointer, pointer_rect)
                 
-                pointer2 = menu_font.render("<", True, (0, 255, 255))
+                pointer2_text = "<"
+                pointer2 = render_text(pointer2_text, menu_size, (0, 255, 255))
                 pointer2_rect = pointer2.get_rect(
                     midleft=(text_rect.right + 20, text_rect.centery)
                 )
@@ -140,20 +179,27 @@ class Menu:
         ]
         
         for i, hint in enumerate(hints):
-            hint_text = hint_font.render(hint, True, (80, 80, 120))
+            hint_text = render_text(hint, hint_size, (80, 80, 120))
             hint_rect = hint_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 80 + i * 30))
             self.screen.blit(hint_text, hint_rect)
     
     def draw_level_selection(self):
-        title_font = pygame.font.Font(None, 56)
-        level_font = pygame.font.Font(None, 48)
-        hint_font = pygame.font.Font(None, 28)
+        title_size = 56
+        level_size = 48
+        hint_size = 28
         
-        title = title_font.render("选择关卡", True, (0, 200, 255))
+        title_text = "选择关卡"
+        title = render_text(title_text, title_size, (0, 200, 255))
         title_rect = title.get_rect(center=(SCREEN_WIDTH // 2, 100))
         self.screen.blit(title, title_rect)
         
         level_count = self.game_engine.level_manager.get_level_count()
+        if level_count == 0:
+            no_level_text = render_text("暂无关卡", 36, (200, 200, 200))
+            no_level_rect = no_level_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
+            self.screen.blit(no_level_text, no_level_rect)
+            return
+        
         cols = 3
         rows = (level_count + cols - 1) // cols
         
@@ -172,17 +218,26 @@ class Menu:
             is_selected = (level_idx == self.selected_level)
             
             if is_selected:
-                import math
                 pulse = math.sin(self.animation_time * 4) * 5
                 rect = pygame.Rect(x - 50 + pulse, y - 50 + pulse, 100, 100)
-                pygame.draw.rect(self.screen, (0, 255, 255), rect, border_radius=10)
+                try:
+                    pygame.draw.rect(self.screen, (0, 255, 255), rect, border_radius=10)
+                except:
+                    pygame.draw.rect(self.screen, (0, 255, 255), rect)
                 inner_rect = pygame.Rect(x - 45, y - 45, 90, 90)
-                pygame.draw.rect(self.screen, (20, 40, 80), inner_rect, border_radius=8)
+                try:
+                    pygame.draw.rect(self.screen, (20, 40, 80), inner_rect, border_radius=8)
+                except:
+                    pygame.draw.rect(self.screen, (20, 40, 80), inner_rect)
             else:
                 rect = pygame.Rect(x - 45, y - 45, 90, 90)
-                pygame.draw.rect(self.screen, (40, 50, 80), rect, border_radius=8)
+                try:
+                    pygame.draw.rect(self.screen, (40, 50, 80), rect, border_radius=8)
+                except:
+                    pygame.draw.rect(self.screen, (40, 50, 80), rect)
             
-            level_text = level_font.render(f"{level_idx + 1}", True, (255, 255, 255))
+            level_text_str = f"{level_idx + 1}"
+            level_text = render_text(level_text_str, level_size, (255, 255, 255))
             level_rect = level_text.get_rect(center=(x, y))
             self.screen.blit(level_text, level_rect)
         
@@ -193,6 +248,6 @@ class Menu:
         ]
         
         for i, hint in enumerate(hints):
-            hint_text = hint_font.render(hint, True, (80, 80, 120))
+            hint_text = render_text(hint, hint_size, (80, 80, 120))
             hint_rect = hint_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 100 + i * 30))
             self.screen.blit(hint_text, hint_rect)
